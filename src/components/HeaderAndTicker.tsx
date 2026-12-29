@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, Moon, Sun, Unlock } from 'lucide-react';
+import { Moon, Sun, Unlock } from 'lucide-react';
 import { AppRoute, Match } from '../types/cricket';
 
 interface HeaderAndTickerProps {
@@ -76,22 +76,22 @@ export const HeaderAndTicker: React.FC<HeaderAndTickerProps> = ({
           })}
         </nav>
 
-        {/* Minimal Right Actions */}
+        {/* Minimal Right Actions — Admin shortcut shown ONLY when signed in */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('scorer')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              route === 'scorer'
-                ? 'bg-[#D49E2A] text-[#081B2E] border-[#D49E2A]'
-                : isAdmin
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                  : 'bg-white/10 text-white border-white/20 hover:bg-white/15'
-            }`}
-          >
-            {isAdmin ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            <span>{isAdmin ? 'Admin' : 'Admin Login'}</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onNavigate('scorer')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                route === 'scorer'
+                  ? 'bg-[#D49E2A] text-[#081B2E] border-[#D49E2A]'
+                  : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50 hover:bg-emerald-500/30'
+              }`}
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>Admin</span>
+            </button>
+          )}
 
           <button
             type="button"

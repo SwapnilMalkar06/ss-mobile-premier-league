@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, ChevronRight, Lock, Plus, Trophy, Users } from 'lucide-react';
+import { Calendar, ChevronRight, Plus, Trophy, Users } from 'lucide-react';
 import { AdminLogin } from './components/AdminLogin';
 import { HeaderAndTicker } from './components/HeaderAndTicker';
 import { LiveMatchDashboard } from './components/LiveMatchDashboard';
@@ -38,10 +38,22 @@ export const App: React.FC = () => {
     clearAllData,
   } = useTournamentStore();
 
-  const [route, setRoute] = useState<AppRoute>('home');
+  const [route, setRoute] = useState<AppRoute>(() =>
+    window.location.pathname.replace(/\/+$/, '') === '/admin' ? 'scorer' : 'home'
+  );
   const [selectedMatchId, setSelectedMatchId] = useState<string>('');
   const [selectedTeamId, setSelectedTeamId] = useState<string | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState<boolean>(isAdminAuthenticated);
+
+  // Sync route when browser back/forward changes between / and /admin
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname.replace(/\/+$/, '');
+      setRoute(path === '/admin' ? 'scorer' : 'home');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem('ssmpl-theme') === 'dark';
@@ -76,6 +88,10 @@ export const App: React.FC = () => {
     } else if (nextRoute === 'teams') {
       setSelectedTeamId(id);
     }
+    const targetPath = nextRoute === 'scorer' ? '/admin' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -83,6 +99,9 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     logoutAdmin();
     setIsAdmin(false);
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
     setRoute('home');
   };
 
@@ -198,39 +217,33 @@ export const App: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2">
                 <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
-                  <Users className="w-5 h-5 text-[#D49E2A] mx-auto" />
-                  <div className="font-bold text-ink">1. Add Teams</div>
-                  <div className="text-ink-muted">Create teams, logos &amp; player lists</div>
+                  <Trophy className="w-5 h-5 text-[#D49E2A] mx-auto" />
+                  <div className="font-bold text-ink">Live Scores</div>
+                  <div className="text-ink-muted">Ball-by-ball updates &amp; scorecards</div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
                   <Calendar className="w-5 h-5 text-[#D49E2A] mx-auto" />
-                  <div className="font-bold text-ink">2. Decide Matches</div>
-                  <div className="text-ink-muted">Choose who plays whom &amp; when</div>
+                  <div className="font-bold text-ink">Match Schedule</div>
+                  <div className="text-ink-muted">Group A, Group B &amp; Knockouts</div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
-                  <Trophy className="w-5 h-5 text-[#D49E2A] mx-auto" />
-                  <div className="font-bold text-ink">3. Go Live</div>
-                  <div className="text-ink-muted">Update ball-by-ball scores live</div>
+                  <Users className="w-5 h-5 text-[#D49E2A] mx-auto" />
+                  <div className="font-bold text-ink">Teams &amp; Points</div>
+                  <div className="text-ink-muted">Standings, NRR &amp; player squads</div>
                 </div>
               </div>
 
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('scorer')}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D49E2A] hover:bg-[#ECC356] text-[#081B2E] text-sm font-extrabold shadow-xs cursor-pointer"
-                >
-                  {isAdmin ? (
-                    <>
-                      <Plus className="w-4 h-4" /> Open Admin Setup
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4" /> Admin Login to Set Up Tournament
-                    </>
-                  )}
-                </button>
-              </div>
+              {isAdmin && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('scorer')}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D49E2A] hover:bg-[#ECC356] text-[#081B2E] text-sm font-extrabold shadow-xs cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Open Admin Setup
+                  </button>
+                </div>
+              )}
             </div>
           )
         )}
