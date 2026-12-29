@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Calendar, ChevronRight, Lock, Plus, Trophy, Users } from 'lucide-react';
 import { AdminLogin } from './components/AdminLogin';
 import { HeaderAndTicker } from './components/HeaderAndTicker';
 import { LiveMatchDashboard } from './components/LiveMatchDashboard';
@@ -18,8 +18,10 @@ export const App: React.FC = () => {
   const {
     teams,
     matches,
-    autoSimulate,
-    setAutoSimulate,
+    createTeam,
+    deleteTeam,
+    addPlayer,
+    removePlayer,
     updateTeam,
     updatePlayer,
     createMatch,
@@ -33,11 +35,11 @@ export const App: React.FC = () => {
     setBowler,
     beginNextInnings,
     startUpcomingMatch,
-    resetDemoData,
+    clearAllData,
   } = useTournamentStore();
 
   const [route, setRoute] = useState<AppRoute>('home');
-  const [selectedMatchId, setSelectedMatchId] = useState<string>('m13');
+  const [selectedMatchId, setSelectedMatchId] = useState<string>('');
   const [selectedTeamId, setSelectedTeamId] = useState<string | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState<boolean>(isAdminAuthenticated);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -81,7 +83,6 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     logoutAdmin();
     setIsAdmin(false);
-    setAutoSimulate(false);
     setRoute('home');
   };
 
@@ -100,79 +101,138 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 sm:py-6">
-        {(route === 'home' || route === 'match') && featuredMatch && (
-          <div className="space-y-6">
-            <LiveMatchDashboard
-              match={featuredMatch}
-              teams={teams}
-              onNavigate={handleNavigate}
-            />
+        {(route === 'home' || route === 'match') && (
+          featuredMatch ? (
+            <div className="space-y-6">
+              <LiveMatchDashboard
+                match={featuredMatch}
+                teams={teams}
+                onNavigate={handleNavigate}
+              />
 
-            {route === 'home' && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display text-xl font-extrabold tracking-wide text-ink">
-                    Points Table
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate('points')}
-                    className="text-xs font-bold text-[#0E2A47] dark:text-[#F7DC88] hover:underline flex items-center cursor-pointer"
-                  >
-                    Full Table <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              {route === 'home' && teams.length > 0 && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-xl font-extrabold tracking-wide text-ink">
+                      Points Table
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('points')}
+                      className="text-xs font-bold text-[#0E2A47] dark:text-[#F7DC88] hover:underline flex items-center cursor-pointer"
+                    >
+                      Full Table <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {[
-                    { title: 'Group A', rows: grpA, hdr: 'bg-[#081B2E]' },
-                    { title: 'Group B', rows: grpB, hdr: 'bg-[#2D1B4E]' },
-                  ].map((g) => (
-                    <div key={g.title} className="surface-card rounded-2xl overflow-hidden">
-                      <div className={`px-4 py-2 text-white flex items-center justify-between text-xs font-bold ${g.hdr}`}>
-                        <span>{g.title}</span>
-                        <span className="text-[10px] text-[#F7DC88] font-medium">Top 2 → Semi-Finals</span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {[
+                      { title: 'Group A', rows: grpA, hdr: 'bg-[#081B2E]' },
+                      { title: 'Group B', rows: grpB, hdr: 'bg-[#2D1B4E]' },
+                    ].map((g) => (
+                      <div key={g.title} className="surface-card rounded-2xl overflow-hidden">
+                        <div className={`px-4 py-2 text-white flex items-center justify-between text-xs font-bold ${g.hdr}`}>
+                          <span>{g.title}</span>
+                          <span className="text-[10px] text-[#F7DC88] font-medium">Top 2 → Semi-Finals</span>
+                        </div>
+                        {g.rows.length === 0 ? (
+                          <div className="px-4 py-6 text-center text-xs text-ink-muted">No teams in {g.title} yet.</div>
+                        ) : (
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="text-[10px] font-bold uppercase text-ink-muted border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
+                                <th className="text-left px-3 py-2">Team</th>
+                                <th className="text-center px-1.5 py-2">M</th>
+                                <th className="text-center px-1.5 py-2">W</th>
+                                <th className="text-center px-1.5 py-2">L</th>
+                                <th className="text-right px-2 py-2">NRR</th>
+                                <th className="text-right px-3 py-2">Pts</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--border-subtle)]">
+                              {g.rows.map((s) => (
+                                <tr
+                                  key={s.team.id}
+                                  onClick={() => handleNavigate('teams', s.team.id)}
+                                  className="hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                                >
+                                  <td className="px-3 py-2 flex items-center gap-2">
+                                    <span className={`w-1 h-4 rounded-full ${s.qualified ? 'bg-emerald-500' : 'bg-transparent'}`} />
+                                    <TeamCrest team={s.team} size="xs" />
+                                    <span className="font-bold text-ink truncate">{s.team.name}</span>
+                                  </td>
+                                  <td className="text-center px-1.5 py-2 tabular-nums text-ink-secondary">{s.played}</td>
+                                  <td className="text-center px-1.5 py-2 tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{s.won}</td>
+                                  <td className="text-center px-1.5 py-2 tabular-nums text-ink-secondary">{s.lost}</td>
+                                  <td className="text-right px-2 py-2 tabular-nums text-ink-secondary">
+                                    {s.nrr >= 0 ? `+${s.nrr.toFixed(2)}` : s.nrr.toFixed(2)}
+                                  </td>
+                                  <td className="text-right px-3 py-2 tabular-nums font-extrabold text-ink">{s.points}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
                       </div>
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="text-[10px] font-bold uppercase text-ink-muted border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
-                            <th className="text-left px-3 py-2">Team</th>
-                            <th className="text-center px-1.5 py-2">M</th>
-                            <th className="text-center px-1.5 py-2">W</th>
-                            <th className="text-center px-1.5 py-2">L</th>
-                            <th className="text-right px-2 py-2">NRR</th>
-                            <th className="text-right px-3 py-2">Pts</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--border-subtle)]">
-                          {g.rows.map((s) => (
-                            <tr
-                              key={s.team.id}
-                              onClick={() => handleNavigate('teams', s.team.id)}
-                              className="hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-                            >
-                              <td className="px-3 py-2 flex items-center gap-2">
-                                <span className={`w-1 h-4 rounded-full ${s.qualified ? 'bg-emerald-500' : 'bg-transparent'}`} />
-                                <TeamCrest team={s.team} size="xs" />
-                                <span className="font-bold text-ink truncate">{s.team.name}</span>
-                              </td>
-                              <td className="text-center px-1.5 py-2 tabular-nums text-ink-secondary">{s.played}</td>
-                              <td className="text-center px-1.5 py-2 tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{s.won}</td>
-                              <td className="text-center px-1.5 py-2 tabular-nums text-ink-secondary">{s.lost}</td>
-                              <td className="text-right px-2 py-2 tabular-nums text-ink-secondary">
-                                {s.nrr >= 0 ? `+${s.nrr.toFixed(2)}` : s.nrr.toFixed(2)}
-                              </td>
-                              <td className="text-right px-3 py-2 tabular-nums font-extrabold text-ink">{s.points}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          ) : (
+            /* Clean Empty Welcome Screen */
+            <div className="surface-card rounded-2xl p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto mt-4">
+              <img
+                src="/logo.jpeg"
+                alt="SS Mobile Premier League 2026"
+                className="w-20 h-20 rounded-2xl object-cover mx-auto shadow-md ring-2 ring-[#D49E2A]"
+              />
+              <div className="space-y-1.5">
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-wide text-ink">
+                  {TOURNAMENT_INFO.name} {TOURNAMENT_INFO.season}
+                </h1>
+                <p className="text-sm text-ink-secondary max-w-md mx-auto">
+                  Live scores, scorecards, and Group A &amp; B points table will appear here as soon as the tournament begins.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
+                  <Users className="w-5 h-5 text-[#D49E2A] mx-auto" />
+                  <div className="font-bold text-ink">1. Add Teams</div>
+                  <div className="text-ink-muted">Create teams, logos &amp; player lists</div>
                 </div>
-              </section>
-            )}
-          </div>
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
+                  <Calendar className="w-5 h-5 text-[#D49E2A] mx-auto" />
+                  <div className="font-bold text-ink">2. Decide Matches</div>
+                  <div className="text-ink-muted">Choose who plays whom &amp; when</div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-1">
+                  <Trophy className="w-5 h-5 text-[#D49E2A] mx-auto" />
+                  <div className="font-bold text-ink">3. Go Live</div>
+                  <div className="text-ink-muted">Update ball-by-ball scores live</div>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('scorer')}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D49E2A] hover:bg-[#ECC356] text-[#081B2E] text-sm font-extrabold shadow-xs cursor-pointer"
+                >
+                  {isAdmin ? (
+                    <>
+                      <Plus className="w-4 h-4" /> Open Admin Setup
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" /> Admin Login to Set Up Tournament
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {route === 'matches' && (
@@ -212,10 +272,12 @@ export const App: React.FC = () => {
           <ScorerConsole
             matches={matches}
             teams={teams}
-            autoSimulate={autoSimulate}
-            onToggleSimulate={() => setAutoSimulate((s) => !s)}
+            onCreateTeam={createTeam}
             onUpdateTeam={updateTeam}
+            onDeleteTeam={deleteTeam}
+            onAddPlayer={addPlayer}
             onUpdatePlayer={updatePlayer}
+            onRemovePlayer={removePlayer}
             onCreateMatch={createMatch}
             onUpdateMatch={updateMatch}
             onDeleteMatch={deleteMatch}
@@ -227,14 +289,13 @@ export const App: React.FC = () => {
             onSetBowler={setBowler}
             onBeginNextInnings={beginNextInnings}
             onStartUpcoming={startUpcomingMatch}
-            onResetDemo={resetDemoData}
+            onClearAll={clearAllData}
             onOpenMatch={(id) => handleNavigate('match', id)}
             onLogout={handleLogout}
           />
         )}
       </main>
 
-      {/* Simple Footer */}
       <footer className="mt-8 bg-[#081B2E] text-slate-300 border-t border-[#D49E2A]/30">
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
@@ -248,7 +309,7 @@ export const App: React.FC = () => {
             </span>
           </div>
           <div className="text-slate-400 text-center sm:text-right">
-            © 2026 {TOURNAMENT_INFO.organizer} · {TOURNAMENT_INFO.dates}
+            © 2026 {TOURNAMENT_INFO.organizer}
           </div>
         </div>
       </footer>

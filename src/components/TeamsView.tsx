@@ -215,7 +215,9 @@ export const TeamsView: React.FC<TeamsViewProps> = ({
             Teams &amp; Squads
           </h1>
           <p className="text-xs sm:text-sm text-ink-secondary">
-            10 franchises divided into Group A (5 teams) and Group B (5 teams)
+            {teams.length === 0
+              ? 'No teams added yet. Sign in to Admin to create teams and add members.'
+              : `${teams.length} ${teams.length === 1 ? 'team' : 'teams'} across Group A and Group B`}
           </p>
         </div>
 
@@ -231,12 +233,17 @@ export const TeamsView: React.FC<TeamsViewProps> = ({
                   : 'bg-[var(--bg-surface)] text-ink-secondary border-[var(--border-subtle)]'
               }`}
             >
-              {g === 'all' ? 'All 10 Teams' : `Group ${g} (5)`}
+              {g === 'all' ? `All (${teams.length})` : `Group ${g} (${teams.filter((t) => t.group === g).length})`}
             </button>
           ))}
         </div>
       </div>
 
+      {visibleTeams.length === 0 ? (
+        <div className="surface-card rounded-2xl p-10 text-center text-sm text-ink-muted">
+          No teams added here yet.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {visibleTeams.map((team) => {
           const standing = allStandings.find((s) => s.team.id === team.id);
@@ -297,6 +304,7 @@ export const TeamsView: React.FC<TeamsViewProps> = ({
           );
         })}
       </div>
+      )}
     </div>
   );
 };

@@ -30,6 +30,11 @@ const GroupTableCard: React.FC<{
       </div>
 
       <div className="overflow-x-auto">
+        {standings.length === 0 ? (
+          <div className="px-4 py-8 text-center text-xs text-ink-muted">
+            No teams added to this group yet.
+          </div>
+        ) : (
         <table className="w-full text-xs">
           <thead>
             <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-[11px] font-bold uppercase text-ink-muted">
@@ -129,6 +134,7 @@ const GroupTableCard: React.FC<{
             ))}
           </tbody>
         </table>
+        )}
       </div>
     </div>
   );

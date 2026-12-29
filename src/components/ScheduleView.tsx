@@ -44,12 +44,14 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ matches, teams, onOp
             Fixtures &amp; Results
           </h1>
           <p className="text-xs sm:text-sm text-ink-secondary">
-            Complete 23-match schedule: 20 Group Stage games (10 each in Group A &amp; B) + 3 Knockouts
+            {matches.length === 0
+              ? 'No matches scheduled yet. Sign in to Admin to create matches.'
+              : `${matches.length} ${matches.length === 1 ? 'match' : 'matches'} scheduled across Group A, Group B & Knockouts`}
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-ink-muted">
           <Calendar className="w-4 h-4 text-[#D49E2A]" />
-          22 Dec 2026 – 04 Jan 2027
+          SS Mobile Premier League 2026
         </div>
       </div>
 

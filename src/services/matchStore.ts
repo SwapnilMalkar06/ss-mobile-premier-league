@@ -3,9 +3,32 @@ import { INITIAL_TEAMS, TOURNAMENT_INFO, buildInitialMatches } from '../data/tou
 import { BallEvent, ExtraType, GroupId, Innings, Match, MatchStage, Player, Team, WicketType } from '../types/cricket';
 import { computeInnings, generateAutoCommentary, getPlayerById, getTeamById } from '../utils/cricketMath';
 
-const STORAGE_KEY = 'ssmpl-2026-matches-v1';
-const TEAMS_STORAGE_KEY = 'ssmpl-2026-teams-v1';
+const STORAGE_KEY = 'ssmpl-2026-matches-v2';
+const TEAMS_STORAGE_KEY = 'ssmpl-2026-teams-v2';
 const CHANNEL_NAME = 'ssmpl-2026-live-sync';
+
+export interface CreateTeamInput {
+  name: string;
+  shortName: string;
+  group: GroupId;
+  primaryColor: string;
+  secondaryColor: string;
+  zone?: string;
+  coach?: string;
+  tagline?: string;
+  logoUrl?: string;
+}
+
+export interface CreatePlayerInput {
+  name: string;
+  shortName?: string;
+  role: Player['role'];
+  battingStyle: 'RHB' | 'LHB';
+  bowlingStyle?: string;
+  jerseyNumber?: number;
+  isCaptain?: boolean;
+  isWicketKeeper?: boolean;
+}
 
 export interface CreateMatchInput {
   teamAId: string;
@@ -47,7 +70,7 @@ function loadStoredMatches(): Match[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return buildInitialMatches();
     const parsed = JSON.parse(raw) as Match[];
-    if (Array.isArray(parsed) && parsed.length >= 20) return parsed;
+    if (Array.isArray(parsed)) return parsed;
   } catch {
     // ignore storage errors
   }
@@ -80,7 +103,11 @@ export function applyBallToMatch(match: Match, teams: Team[], input: ScoreBallIn
   const compBefore = computeInnings(currentInn, teams);
   const strikerId = currentInn.currentStrikerId ?? currentInn.playingXI[0];
   const nonStrikerId = currentInn.currentNonStrikerId ?? currentInn.playingXI[1];
-  const bowlerId = currentInn.currentBowlerId ?? bowlingTeam.players[bowlingTeam.players.length - 2].id;
+  const bowlerId =
+    currentInn.currentBowlerId ??
+    bowlingTeam.players[bowlingTeam.players.length - 1]?.id ??
+    bowlingTeam.players[0]?.id ??
+    '';
 
   const batterName = getPlayerById(teams, strikerId)?.shortName ?? 'Batter';
   const bowlerName = getPlayerById(teams, bowlerId)?.shortName ?? 'Bowler';
@@ -272,7 +299,7 @@ export function startNextInnings(match: Match, teams: Team[]): Match {
     events: [],
     currentStrikerId: playingXI[0],
     currentNonStrikerId: playingXI[1],
-    currentBowlerId: bowlTeam.players[7]?.id ?? bowlTeam.players[10].id,
+    currentBowlerId: bowlTeam.players[7]?.id ?? bowlTeam.players[bowlTeam.players.length - 1]?.id ?? bowlTeam.players[0]?.id,
     isCompleted: false,
   };
 
@@ -305,7 +332,7 @@ export function startMatchLive(match: Match, teams: Team[], tossWinnerId: string
     events: [],
     currentStrikerId: playingXI[0],
     currentNonStrikerId: playingXI[1],
-    currentBowlerId: bowlTeam.players[7]?.id ?? bowlTeam.players[10].id,
+    currentBowlerId: bowlTeam.players[7]?.id ?? bowlTeam.players[bowlTeam.players.length - 1]?.id ?? bowlTeam.players[0]?.id,
     isCompleted: false,
   };
 
@@ -323,7 +350,7 @@ function loadStoredTeams(): Team[] {
     const raw = localStorage.getItem(TEAMS_STORAGE_KEY);
     if (!raw) return INITIAL_TEAMS;
     const parsed = JSON.parse(raw) as Team[];
-    if (Array.isArray(parsed) && parsed.length === 10) return parsed;
+    if (Array.isArray(parsed)) return parsed;
   } catch {
     // ignore storage errors
   }
@@ -440,6 +467,100 @@ export function useTournamentStore() {
       ch?.close();
       window.removeEventListener('storage', onStorage);
     };
+  }, []);
+
+  const createTeam = useCallback((input: CreateTeamInput): Team => {
+    const id = `team-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const cleanShort =
+      input.shortName.trim().toUpperCase().slice(0, 4) ||
+      input.name
+        .trim()
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 3) ||
+      'TM';
+    const newTeam: Team = {
+      id,
+      name: input.name.trim(),
+      shortName: cleanShort,
+      group: input.group,
+      primaryColor: input.primaryColor || '#0E2A47',
+      secondaryColor: input.secondaryColor || '#D49E2A',
+      accentColor: '#F7DC88',
+      zone: input.zone?.trim() || '',
+      tagline: input.tagline?.trim() || '',
+      coach: input.coach?.trim() || '',
+      logoUrl: input.logoUrl,
+      players: [],
+    };
+    setTeams((prev) => {
+      const next = [...prev, newTeam];
+      saveTeams(next);
+      broadcast({ type: 'SYNC_TEAMS', teams: next });
+      return next;
+    });
+    return newTeam;
+  }, []);
+
+  const deleteTeam = useCallback((teamId: string) => {
+    setTeams((prev) => {
+      const next = prev.filter((t) => t.id !== teamId);
+      saveTeams(next);
+      broadcast({ type: 'SYNC_TEAMS', teams: next });
+      return next;
+    });
+    setMatches((prev) => {
+      const next = renumberMatches(
+        prev.filter((m) => m.status !== 'upcoming' || (m.teamAId !== teamId && m.teamBId !== teamId))
+      );
+      saveMatches(next);
+      broadcast({ type: 'SYNC_MATCHES', matches: next });
+      return next;
+    });
+  }, []);
+
+  const addPlayer = useCallback((teamId: string, input: CreatePlayerInput) => {
+    const cleanName = input.name.trim();
+    if (!cleanName) return;
+    const parts = cleanName.split(/\s+/);
+    const autoShort =
+      parts.length > 1 ? `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1]}` : cleanName;
+    const newPlayer: Player = {
+      id: `${teamId}-p-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: cleanName,
+      shortName: input.shortName?.trim() || autoShort,
+      role: input.role,
+      battingStyle: input.battingStyle,
+      bowlingStyle: input.bowlingStyle?.trim() || '—',
+      jerseyNumber: input.jerseyNumber ?? 0,
+      isCaptain: Boolean(input.isCaptain),
+      isWicketKeeper: Boolean(input.isWicketKeeper),
+    };
+    setTeams((prev) => {
+      const next = prev.map((t) => {
+        if (t.id !== teamId) return t;
+        const players = input.isCaptain
+          ? t.players.map((p) => ({ ...p, isCaptain: false }))
+          : [...t.players];
+        return { ...t, players: [...players, newPlayer] };
+      });
+      saveTeams(next);
+      broadcast({ type: 'SYNC_TEAMS', teams: next });
+      return next;
+    });
+  }, []);
+
+  const removePlayer = useCallback((teamId: string, playerId: string) => {
+    setTeams((prev) => {
+      const next = prev.map((t) =>
+        t.id === teamId ? { ...t, players: t.players.filter((p) => p.id !== playerId) } : t
+      );
+      saveTeams(next);
+      broadcast({ type: 'SYNC_TEAMS', teams: next });
+      return next;
+    });
   }, []);
 
   const updateTeam = useCallback(
@@ -758,11 +879,13 @@ export function useTournamentStore() {
     [teams]
   );
 
-  const resetDemoData = useCallback(() => {
+  const clearAllData = useCallback(() => {
     setAutoSimulate(false);
-    commitTeams(INITIAL_TEAMS);
-    commitMatches(buildInitialMatches());
+    commitTeams([]);
+    commitMatches([]);
   }, [commitMatches, commitTeams]);
+
+  const resetDemoData = clearAllData;
 
   // Optional live ball-by-ball auto-simulator for previewing the Google live experience
   useEffect(() => {
@@ -792,6 +915,10 @@ export function useTournamentStore() {
     matches,
     autoSimulate,
     setAutoSimulate,
+    createTeam,
+    deleteTeam,
+    addPlayer,
+    removePlayer,
     updateTeam,
     updatePlayer,
     createMatch,
@@ -806,5 +933,6 @@ export function useTournamentStore() {
     beginNextInnings,
     startUpcomingMatch,
     resetDemoData,
+    clearAllData,
   };
 }
