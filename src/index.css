@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
+
+  --color-navy-950: #051322;
+  --color-navy-900: #081B2E;
+  --color-navy-800: #0E2A47;
+  --color-navy-700: #163A5F;
+  --color-gold-300: #F7DC88;
+  --color-gold-400: #ECC356;
+  --color-gold-500: #D49E2A;
+  --color-gold-600: #B3811C;
+  --color-crimson-500: #D9382E;
+  --color-crimson-600: #B82A25;
+  --color-pitch-500: #16803C;
+  --color-pitch-600: #126A32;
+}
+
+@layer base {
+  :root {
+    --bg-page: #F2F5F9;
+    --bg-surface: #FFFFFF;
+    --bg-surface-muted: #F8FAFC;
+    --bg-surface-hover: #F1F5F9;
+    --border-subtle: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+  }
+
+  .dark {
+    --bg-page: #061322;
+    --bg-surface: #0C1F34;
+    --bg-surface-muted: #112842;
+    --bg-surface-hover: #173454;
+    --border-subtle: #1E3A5A;
+    --border-strong: #2A4D73;
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Custom subtle scrollbars for ticker & tables */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.animate-live-dot {
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.28s ease-out forwards;
+}
+
+/* Reusable semantic surfaces that obey light/dark cleanly */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.surface-muted {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.text-ink {
+  color: var(--text-primary);
+}
+
+.text-ink-secondary {
+  color: var(--text-secondary);
+}
+
+.text-ink-muted {
+  color: var(--text-muted);
+}
+
+.border-subtle {
+  border-color: var(--border-subtle);
+}
